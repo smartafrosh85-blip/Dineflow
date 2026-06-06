@@ -1,0 +1,66 @@
+{
+  "nextOrderId": 1,
+  "nextMenuId": 7,
+  "users": [
+    {
+      "id": 1,
+      "username": "manager",
+      "password": "manager123",
+      "role": "manager",
+      "name": "Manager Ana"
+    },
+    {
+      "id": 2,
+      "username": "staff",
+      "password": "staff123",
+      "role": "staff",
+      "name": "Staff John"
+    },
+    {
+      "id": 3,
+      "username": "customer",
+      "password": "customer123",
+      "role": "customer",
+      "name": "Customer Lee"
+    }
+  ],
+  "menu": [
+    {
+      "id": 1,
+      "name": "Cheese Burger",
+      "category": "Fast Food",
+      "price": 7.99
+    },
+    {
+      "id": 2,
+      "name": "Margherita Pizza",
+      "category": "Pizza",
+      "price": 11.5
+    },
+    {
+      "id": 3,
+      "name": "Caesar Salad",
+      "category": "Salad",
+      "price": 5.25
+    },
+    {
+      "id": 4,
+      "name": "Grilled Chicken",
+      "category": "Main Course",
+      "price": 13
+    },
+    {
+      "id": 5,
+      "name": "French Fries",
+      "category": "Sides",
+      "price": 3.5
+    },
+    {
+      "id": 6,
+      "name": "Mango Juice",
+      "category": "Drinks",
+      "price": 2.8
+    }
+  ],
+  "orders": []
+}

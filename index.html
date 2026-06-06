@@ -1,0 +1,722 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Resturante System</title>
+    <style>
+        :root {
+            --bg: #121212;
+            --panel: #1e1e2a;
+            --card: #252539;
+            --text: #f4f4f8;
+            --muted: #b6b6c7;
+            --accent: #ff7043;
+            --accent-2: #4caf50;
+            --danger: #ef5350;
+            --border: rgba(255,255,255,0.08);
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            font-family: Inter, system-ui, sans-serif;
+            background: radial-gradient(circle at top, #2a2a45, #121212 65%);
+            color: var(--text);
+            min-height: 100vh;
+        }
+
+        .container {
+            width: min(1200px, calc(100% - 24px));
+            margin: 0 auto;
+            padding: 24px 0 60px;
+        }
+
+        header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 1rem;
+            margin-bottom: 20px;
+            flex-wrap: wrap;
+        }
+
+        h1 {
+            margin: 0;
+            font-size: clamp(2rem, 3vw, 3rem);
+        }
+
+        .card {
+            background: var(--panel);
+            border: 1px solid var(--border);
+            border-radius: 22px;
+            box-shadow: 0 18px 45px rgba(0,0,0,.18);
+            padding: 22px;
+            margin-bottom: 20px;
+        }
+
+        input, select, button, textarea {
+            width: 100%;
+            font: inherit;
+            border-radius: 14px;
+            border: 1px solid rgba(255,255,255,.1);
+            background: #181825;
+            color: var(--text);
+            padding: 12px 14px;
+            outline: none;
+        }
+
+        input:focus, select:focus, textarea:focus {
+            border-color: rgba(255,255,255,.22);
+            box-shadow: 0 0 0 3px rgba(255,112,67,.12);
+        }
+
+        button {
+            cursor: pointer;
+            border: none;
+            padding: 14px 18px;
+            background: var(--accent);
+            color: white;
+            transition: transform .15s ease, background .15s ease;
+        }
+
+        button:hover {
+            transform: translateY(-1px);
+            background: #ff845f;
+        }
+
+        .grid {
+            display: grid;
+            gap: 20px;
+        }
+
+        .grid-3 {
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+        }
+
+        .grid-2 {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+
+        .login-panel {
+            max-width: 500px;
+            margin: 0 auto;
+        }
+
+        .menu-item,
+        .order-item,
+        .stat-row,
+        .menu-management-row {
+            display: flex;
+            justify-content: space-between;
+            gap: 12px;
+            align-items: center;
+            background: rgba(255,255,255,.04);
+            padding: 14px 16px;
+            border-radius: 18px;
+            border: 1px solid rgba(255,255,255,.08);
+        }
+
+        .menu-item > div,
+        .order-item > div {
+            min-width: 0;
+        }
+
+        .small-label {
+            color: var(--muted);
+            font-size: .95rem;
+            margin-bottom: 8px;
+        }
+
+        .badge {
+            padding: 6px 10px;
+            border-radius: 999px;
+            font-size: .85rem;
+            background: rgba(255,255,255,.08);
+            color: var(--muted);
+        }
+
+        .pill {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            padding: 8px 12px;
+            border-radius: 999px;
+            background: rgba(76,175,80,.12);
+            color: #b9f6ca;
+            font-weight: 600;
+            font-size: .9rem;
+        }
+
+        nav {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+
+        .hidden {
+            display: none !important;
+        }
+
+        .split {
+            display: grid;
+            gap: 20px;
+        }
+
+        .summary-list {
+            list-style: none;
+            padding: 0;
+            margin: 0;
+            display: grid;
+            gap: 10px;
+        }
+
+        .summary-list li {
+            display: flex;
+            justify-content: space-between;
+            gap: 10px;
+            padding: 12px 14px;
+            border-radius: 14px;
+            background: rgba(255,255,255,.03);
+            border: 1px solid rgba(255,255,255,.08);
+        }
+
+        .footer-note {
+            margin-top: 14px;
+            color: var(--muted);
+            font-size: .95rem;
+        }
+
+        @media(max-width: 860px) {
+            .grid-3, .grid-2, .split {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <div>
+                <h1>Restaurant Management System</h1>
+                <p class="footer-note">Login as manager, staff, or customer and manage orders, delivery, billing, and sales statistics.</p>
+            </div>
+            <div id="statusPanel"></div>
+        </header>
+
+        <div id="app"></div>
+    </div>
+
+    <script>
+        const apiBase = '/api';
+        const TAX_RATE = 0.1;
+        const DELIVERY_FEE = 2.5;
+
+        const state = {
+            user: null,
+            menu: [],
+            cart: [],
+            orders: [],
+            location: null,
+            message: ''
+        };
+
+        const app = document.getElementById('app');
+        const statusPanel = document.getElementById('statusPanel');
+
+        async function fetchMenu() {
+            try {
+                const response = await fetch(`${apiBase}/menu`);
+                const data = await response.json();
+                state.menu = data.menu || [];
+            } catch (error) {
+                console.error('Menu load failed', error);
+                state.menu = [];
+            }
+        }
+
+        async function fetchOrders() {
+            if (!state.user) return;
+            const query = new URLSearchParams({ role: state.user.role, userId: state.user.id });
+            const response = await fetch(`${apiBase}/orders?${query}`);
+            const data = await response.json();
+            state.orders = data.orders || [];
+        }
+
+        async function fetchStats() {
+            const response = await fetch(`${apiBase}/stats`);
+            return response.json();
+        }
+
+        function setStatus(message, showLogout = false) {
+            statusPanel.innerHTML = '';
+            if (!message) return;
+            const wrapper = document.createElement('div');
+            wrapper.style.display = 'flex';
+            wrapper.style.alignItems = 'center';
+            wrapper.style.gap = '10px';
+            wrapper.innerHTML = `<span>${message}</span>`;
+            if (showLogout) {
+                const logoutBtn = document.createElement('button');
+                logoutBtn.textContent = 'Logout';
+                logoutBtn.style.padding = '10px 14px';
+                logoutBtn.addEventListener('click', () => {
+                    state.user = null;
+                    state.cart = [];
+                    state.location = null;
+                    state.message = '';
+                    renderLogin();
+                });
+                wrapper.appendChild(logoutBtn);
+            }
+            statusPanel.appendChild(wrapper);
+        }
+
+        function showMessage(text) {
+            state.message = text;
+            const messageBox = document.getElementById('messageBox');
+            if (messageBox) {
+                messageBox.textContent = text;
+                messageBox.classList.toggle('hidden', !text);
+            }
+        }
+
+        function renderLogin() {
+            setStatus('Please log in or register to continue.', false);
+            app.innerHTML = `
+                <div class="grid grid-2">
+                    <div class="card login-panel">
+                        <h2>Login</h2>
+                        <p class="small-label">Try manager, staff, or customer account below.</p>
+                        <div class="grid">
+                            <label>Username<input id="loginUsername" placeholder="username"></label>
+                            <label>Password<input id="loginPassword" type="password" placeholder="password"></label>
+                            <label>Role<select id="loginRole"><option value="manager">Manager</option><option value="staff">Staff</option><option value="customer">Customer</option></select></label>
+                            <button id="loginButton">Login</button>
+                        </div>
+                        <p class="footer-note">Demo accounts: manager / manager123, staff / staff123, customer / customer123</p>
+                    </div>
+                    <div class="card login-panel">
+                        <h2>Register</h2>
+                        <p class="small-label">Create a new user account for the system.</p>
+                        <div class="grid">
+                            <label>Name<input id="registerName" placeholder="Your full name"></label>
+                            <label>Username<input id="registerUsername" placeholder="username"></label>
+                            <label>Password<input id="registerPassword" type="password" placeholder="password"></label>
+                            <label>Role<select id="registerRole"><option value="customer">Customer</option><option value="staff">Staff</option><option value="manager">Manager</option></select></label>
+                            <button id="registerButton">Register</button>
+                        </div>
+                    </div>
+                </div>
+            `;
+            document.getElementById('loginButton').addEventListener('click', handleLogin);
+            document.getElementById('registerButton').addEventListener('click', handleRegister);
+        }
+
+        async function handleLogin() {
+            const username = document.getElementById('loginUsername').value.trim();
+            const password = document.getElementById('loginPassword').value.trim();
+            const role = document.getElementById('loginRole').value;
+            if (!username || !password) {
+                showMessage('Enter username and password.');
+                return;
+            }
+            try {
+                const response = await fetch(`${apiBase}/auth/login`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ username, password, role })
+                });
+                if (!response.ok) {
+                    const error = await response.json();
+                    showMessage(error.message || 'Login failed.');
+                    return;
+                }
+                const data = await response.json();
+                state.user = data.user;
+                state.cart = [];
+                state.location = null;
+                state.message = '';
+                await fetchMenu();
+                await fetchOrders();
+                renderDashboard();
+            } catch (error) {
+                console.error(error);
+                showMessage('Unable to reach the server.');
+            }
+        }
+
+        async function handleRegister() {
+            const name = document.getElementById('registerName').value.trim();
+            const username = document.getElementById('registerUsername').value.trim();
+            const password = document.getElementById('registerPassword').value.trim();
+            const role = document.getElementById('registerRole').value;
+            if (!name || !username || !password) {
+                showMessage('Complete all registration fields.');
+                return;
+            }
+            try {
+                const response = await fetch(`${apiBase}/auth/register`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ name, username, password, role })
+                });
+                if (response.status === 409) {
+                    showMessage('Username already exists.');
+                    return;
+                }
+                if (!response.ok) {
+                    const error = await response.json();
+                    showMessage(error.message || 'Registration failed.');
+                    return;
+                }
+                const data = await response.json();
+                showMessage(`Registered ${data.user.name}. Please log in.`);
+            } catch (error) {
+                console.error(error);
+                showMessage('Unable to reach the server.');
+            }
+        }
+
+        function renderDashboard() {
+            setStatus(`Logged in as ${state.user.name} (${state.user.role})`, true);
+            renderMessageBox();
+            if (state.user.role === 'manager') return renderManager();
+            if (state.user.role === 'staff') return renderStaff();
+            renderCustomer();
+        }
+
+        function renderMessageBox() {
+            if (!document.getElementById('messageBox')) {
+                const box = document.createElement('div');
+                box.id = 'messageBox';
+                box.className = 'card hidden';
+                box.style.marginBottom = '20px';
+                app.prepend(box);
+            }
+            showMessage(state.message);
+        }
+
+        async function renderManager() {
+            const stats = await fetchStats();
+            await fetchOrders();
+            app.innerHTML = `
+                <div class="grid grid-2">
+                    <div class="card">
+                        <h2>Manager Dashboard</h2>
+                        <p class="small-label">Track orders, revenue, top items, and update the menu.</p>
+                        <ul class="summary-list">
+                            <li><span>Total orders</span><strong>${stats.totalOrders}</strong></li>
+                            <li><span>Delivered orders</span><strong>${stats.deliveredOrders}</strong></li>
+                            <li><span>Pending orders</span><strong>${stats.pendingOrders}</strong></li>
+                            <li><span>Total revenue</span><strong>$${stats.totalRevenue.toFixed(2)}</strong></li>
+                        </ul>
+                    </div>
+                    <div class="card">
+                        <h2>Top ordered foods</h2>
+                        ${stats.topFoods.length ? stats.topFoods.map(item => `
+                            <div class="stat-row"><div><strong>${item.name}</strong><div class="small-label">${item.count} sold</div></div><span class="pill">${item.count}</span></div>
+                        `).join('') : '<p>No orders yet.</p>'}
+                    </div>
+                </div>
+                <div class="grid grid-2">
+                    <div class="card">
+                        <h2>Menu Management</h2>
+                        <div class="grid">
+                            <label>Name<input id="newMenuName" placeholder="Example: Seafood Pasta"></label>
+                            <label>Category<input id="newMenuCategory" placeholder="Example: Pasta"></label>
+                            <label>Price<input id="newMenuPrice" type="number" step="0.01" placeholder="9.99"></label>
+                            <button id="addMenuButton">Add Menu Item</button>
+                        </div>
+                    </div>
+                    <div class="card">
+                        <h2>Current Menu</h2>
+                        ${state.menu.length ? state.menu.map(item => `
+                            <div class="menu-management-row"><div><strong>${item.name}</strong><div class="small-label">${item.category}</div></div><span>$${item.price.toFixed(2)}</span></div>
+                        `).join('') : '<p>No menu items available.</p>'}
+                    </div>
+                </div>
+                <div class="card">
+                    <h2>All orders</h2>
+                    ${state.orders.length ? state.orders.map(order => renderOrderCard(order)).join('') : '<p>No orders have been placed yet.</p>'}
+                </div>
+            `;
+            document.getElementById('addMenuButton').addEventListener('click', addMenuItem);
+        }
+
+        async function renderStaff() {
+            await fetchOrders();
+            const pending = state.orders.filter(order => order.status === 'pending');
+            const inProgress = state.orders.filter(order => order.status === 'in progress');
+            app.innerHTML = `
+                <div class="grid grid-2">
+                    <div class="card">
+                        <h2>Staff Dashboard</h2>
+                        <p class="small-label">Manage kitchen flow and update order status.</p>
+                        <ul class="summary-list">
+                            <li><span>Pending orders</span><strong>${pending.length}</strong></li>
+                            <li><span>In progress</span><strong>${inProgress.length}</strong></li>
+                            <li><span>Total orders</span><strong>${state.orders.length}</strong></li>
+                        </ul>
+                    </div>
+                    <div class="card">
+                        <h2>Recent orders</h2>
+                        ${state.orders.slice(-4).map(order => `
+                            <div class="order-item"><div><strong>#${order.id}</strong><div class="small-label">${order.customerName} • ${order.paymentMethod}</div></div><span>${order.status}</span></div>
+                        `).join('')}
+                    </div>
+                </div>
+                <div class="card"><h2>Pending orders</h2>${pending.length ? pending.map(order => renderStaffOrder(order)).join('') : '<p>No pending orders.</p>'}</div>
+                <div class="card"><h2>In progress orders</h2>${inProgress.length ? inProgress.map(order => renderStaffOrder(order)).join('') : '<p>No in-progress orders.</p>'}</div>
+            `;
+        }
+
+        function renderOrderCard(order) {
+            return `
+                <div class="order-item" style="flex-wrap: wrap;">
+                    <div style="min-width:220px;"><strong>Order #${order.id}</strong><div class="small-label">${order.customerName} • ${order.status}</div></div>
+                    <div style="flex:1 1 320px;">${order.items.map(item => `<div>${item.quantity}x ${item.name}</div>`).join('')}</div>
+                    <div style="min-width:170px; text-align:right;"><div><strong>$${order.total.toFixed(2)}</strong></div><div class="small-label">Location: ${order.location}</div><div class="small-label">Payment: ${order.paymentMethod}</div></div>
+                </div>
+            `;
+        }
+
+        function renderStaffOrder(order) {
+            const actionButton = order.status === 'pending'
+                ? `<button data-action="start" data-id="${order.id}">Start</button>`
+                : `<button data-action="complete" data-id="${order.id}">Complete</button>`;
+            return `
+                <div class="order-item"><div><strong>Order #${order.id}</strong><div class="small-label">${order.customerName} • ${order.location}</div></div><div><div class="small-label">${order.items.map(item => `${item.quantity}x ${item.name}`).join(', ')}</div><div><strong>$${order.total.toFixed(2)}</strong></div></div><div style="display:flex; gap:10px; flex-wrap:wrap; justify-content:flex-end; min-width:180px;"><span class="pill">${order.status}</span>${actionButton}</div></div>
+            `;
+        }
+
+        function renderMenuItem(item) {
+            return `
+                <div class="menu-item"><div><strong>${item.name}</strong><div class="small-label">${item.category}</div></div><div style="text-align:right; min-width:140px;"><div><strong>$${item.price.toFixed(2)}</strong></div><button data-action="add" data-id="${item.id}">Add</button></div></div>
+            `;
+        }
+
+        function renderCustomer() {
+            const mapText = state.location ? `Location set: ${state.location.label}` : 'Location not set. Use geolocation or enter an address.';
+            app.innerHTML = `
+                <div class="grid grid-2">
+                    <div class="card"><h2>Customer Menu</h2><p class="small-label">Add items, choose location, and place your order.</p>${state.menu.map(renderMenuItem).join('')}</div>
+                    <div class="card"><h2>Your Cart</h2><div id="cartArea"></div></div>
+                </div>
+                <div class="card"><h2>Delivery & Payment</h2>
+                    <div class="grid grid-2">
+                        <label>Customer name<input id="customerName" value="${state.user.name}" placeholder="Your name"></label>
+                        <label>Delivery address<input id="deliveryLocation" placeholder="Address or landmark" value="${state.location?.label || ''}"></label>
+                        <label>Coordinates<input id="deliveryCoordinates" readonly placeholder="Latitude, Longitude" value="${state.location?.coords ? `${state.location.coords.lat}, ${state.location.coords.lng}` : ''}"></label>
+                        <label>Payment method<select id="paymentMethod"><option value="momo">Momo</option><option value="bank">Bank transfer</option></select></label>
+                        <label>Payment reference<input id="paymentReference" placeholder="e.g. 1234-5678"></label>
+                        <button id="getLocationButton">Set location from browser</button>
+                    </div>
+                    <div class="map-box" id="mapBox">${mapText}</div>
+                    <div class="grid grid-2" style="margin-top:18px; gap:16px;"><div class="card" style="background: rgba(255,255,255,.04);"><h3>Bill Summary</h3><div id="billArea"></div></div><button id="placeOrderButton" style="height: fit-content; align-self: start;">Place Order</button></div>
+                </div>
+            `;
+            attachCustomerEvents();
+            updateCart();
+            renderMessageBox();
+        }
+
+        function attachCustomerEvents() {
+            document.getElementById('getLocationButton').addEventListener('click', async () => {
+                if (!navigator.geolocation) {
+                    showMessage('Geolocation is not supported in this browser.');
+                    return;
+                }
+                navigator.geolocation.getCurrentPosition(position => {
+                    const { latitude, longitude } = position.coords;
+                    state.location = { label: `Lat: ${latitude.toFixed(4)}, Lon: ${longitude.toFixed(4)}`, coords: { lat: latitude, lng: longitude } };
+                    renderCustomer();
+                }, () => {
+                    showMessage('Unable to get location. Please enter address manually.');
+                });
+            });
+            document.getElementById('placeOrderButton').addEventListener('click', placeOrder);
+        }
+
+        function updateCart() {
+            const cartArea = document.getElementById('cartArea');
+            const billArea = document.getElementById('billArea');
+            if (!cartArea || !billArea) return;
+            if (!state.cart.length) {
+                cartArea.innerHTML = '<p>Your cart is empty.</p>';
+                billArea.innerHTML = '<p>Add items to see your bill.</p>';
+                return;
+            }
+            cartArea.innerHTML = state.cart.map(item => `
+                <div class="order-item"><div><strong>${item.name}</strong><div class="small-label">$${item.price.toFixed(2)} each</div></div><div style="display:flex; gap:10px; align-items:center; min-width:180px;"><button data-action="decrease" data-id="${item.id}">-</button><span>${item.quantity}</span><button data-action="increase" data-id="${item.id}">+</button><button data-action="remove" data-id="${item.id}" style="background: var(--danger);">Remove</button></div></div>
+            `).join('');
+            const bill = calculateBill();
+            billArea.innerHTML = `
+                <ul class="summary-list">
+                    <li><span>Subtotal</span><strong>$${bill.subtotal.toFixed(2)}</strong></li>
+                    <li><span>Tax (10%)</span><strong>$${bill.tax.toFixed(2)}</strong></li>
+                    <li><span>Delivery fee</span><strong>$${bill.deliveryFee.toFixed(2)}</strong></li>
+                    <li><span>Total</span><strong>$${bill.total.toFixed(2)}</strong></li>
+                </ul>
+            `;
+            cartArea.querySelectorAll('button[data-action]').forEach(button => {
+                button.addEventListener('click', () => {
+                    const id = Number(button.dataset.id);
+                    const action = button.dataset.action;
+                    if (action === 'increase') updateCartItem(id, 1);
+                    if (action === 'decrease') updateCartItem(id, -1);
+                    if (action === 'remove') removeCartItem(id);
+                });
+            });
+            document.querySelectorAll('button[data-action="add"]').forEach(button => {
+                button.addEventListener('click', () => {
+                    const id = Number(button.dataset.id);
+                    addToCart(id);
+                });
+            });
+        }
+
+        function calculateBill() {
+            const subtotal = state.cart.reduce((sum, item) => sum + item.price * item.quantity, 0);
+            const tax = subtotal * TAX_RATE;
+            const deliveryFee = state.cart.length ? DELIVERY_FEE : 0;
+            return { subtotal, tax, deliveryFee, total: subtotal + tax + deliveryFee };
+        }
+
+        function addToCart(id) {
+            const item = state.menu.find(item => item.id === id);
+            if (!item) return;
+            const existing = state.cart.find(row => row.id === id);
+            if (existing) existing.quantity += 1;
+            else state.cart.push({ ...item, quantity: 1 });
+            renderCustomer();
+        }
+
+        function updateCartItem(id, delta) {
+            const item = state.cart.find(row => row.id === id);
+            if (!item) return;
+            item.quantity += delta;
+            if (item.quantity <= 0) state.cart = state.cart.filter(row => row.id !== id);
+            renderCustomer();
+        }
+
+        function removeCartItem(id) {
+            state.cart = state.cart.filter(row => row.id !== id);
+            renderCustomer();
+        }
+
+        async function placeOrder() {
+            const customerName = document.getElementById('customerName').value.trim();
+            const deliveryLocation = document.getElementById('deliveryLocation').value.trim();
+            const paymentMethod = document.getElementById('paymentMethod').value;
+            const paymentReference = document.getElementById('paymentReference').value.trim();
+            if (!state.cart.length) {
+                showMessage('Add items to your cart before placing an order.');
+                return;
+            }
+            if (!customerName || !deliveryLocation || !paymentReference) {
+                showMessage('Provide name, delivery location, and payment reference.');
+                return;
+            }
+            const orderPayload = {
+                customerName,
+                location: deliveryLocation,
+                paymentMethod,
+                paymentReference,
+                instructions: '',
+                items: state.cart.map(item => ({ id: item.id, name: item.name, quantity: item.quantity, price: item.price })),
+                userId: state.user.id,
+                coordinates: state.location?.coords || null
+            };
+            try {
+                const response = await fetch(`${apiBase}/orders`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(orderPayload)
+                });
+                if (!response.ok) {
+                    const error = await response.json();
+                    showMessage(error.message || 'Order placement failed.');
+                    return;
+                }
+                const data = await response.json();
+                state.cart = [];
+                state.location = null;
+                state.message = `Order #${data.order.id} placed successfully!`;
+                await fetchOrders();
+                renderCustomer();
+            } catch (error) {
+                console.error(error);
+                showMessage('Unable to place order. Server error.');
+            }
+        }
+
+        async function addMenuItem() {
+            const name = document.getElementById('newMenuName').value.trim();
+            const category = document.getElementById('newMenuCategory').value.trim();
+            const price = Number(document.getElementById('newMenuPrice').value);
+            if (!name || !category || !price) {
+                showMessage('Enter name, category, and price for the menu item.');
+                return;
+            }
+            try {
+                const response = await fetch(`${apiBase}/menu`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ name, category, price })
+                });
+                if (!response.ok) {
+                    const error = await response.json();
+                    showMessage(error.message || 'Menu save failed.');
+                    return;
+                }
+                const data = await response.json();
+                state.menu = data.menu;
+                showMessage(`Menu item ${name} added.`);
+                renderManager();
+            } catch (error) {
+                console.error(error);
+                showMessage('Unable to save menu item.');
+            }
+        }
+
+        app.addEventListener('click', async event => {
+            const button = event.target.closest('button[data-action]');
+            if (!button) return;
+            const action = button.dataset.action;
+            const id = Number(button.dataset.id);
+            if (action === 'start' || action === 'complete') {
+                await updateOrderStatus(id, action === 'start' ? 'in progress' : 'completed');
+            }
+            if (action === 'add' && state.user && state.user.role === 'customer') {
+                addToCart(id);
+            }
+        });
+
+        async function updateOrderStatus(orderId, status) {
+            try {
+                const response = await fetch(`${apiBase}/orders/${orderId}`, {
+                    method: 'PATCH',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ status })
+                });
+                if (!response.ok) {
+                    const error = await response.json();
+                    showMessage(error.message || 'Status update failed.');
+                    return;
+                }
+                await fetchOrders();
+                renderDashboard();
+            } catch (error) {
+                console.error(error);
+                showMessage('Unable to update order status.');
+            }
+        }
+
+        renderLogin();
+    </script>
+</body>
+</html>
